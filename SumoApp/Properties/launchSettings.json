@@ -1,0 +1,8 @@
+{
+  "profiles": {
+    "SumoApp": {
+      "commandName": "Project",
+      "commandLineArgs": "--SettingsPath=\"G:\\Projects\\INAF\\Apps\\Console\\INAF.Apps.Console.SumoApp\\SumoApp\\bin\\Debug\\net9.0\\appsettings.json\" -v Verbose"
+    }
+  }
+}
