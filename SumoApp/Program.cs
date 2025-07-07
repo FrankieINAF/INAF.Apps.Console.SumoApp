@@ -2,7 +2,9 @@
 using INAF.Apps.Console.SumoApp;
 using INAF.Libraries.Net.Data.Readers.BinaryFiles;
 using INAF.Libraries.Net.Data.Readers.BinaryFiles.Header;
+using INAF.Libraries.Net.Data.Readers.Helpers;
 using INAF.Libraries.Net.Log;
+using INAF.Libraries.Net.Sumo;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -47,6 +49,23 @@ public static partial class Program
             Console.WriteLine("Input parameters model is null. Execution aborted.");
             return;
         }
+
+        var workerInstance = provider.GetRequiredService<Worker>();
+
+        var logHelper = provider.GetRequiredService<LogHelper>();
+        /* start tasks */
+        List<Task<int>> tasks =
+        [
+            logHelper.startShowingLogMessagesAsync(checkResult.options.LogVerbosity),
+            workerInstance.doWorkAsync(appSettingsCheckHelper.InputParamsModel)
+        ];
+
+        /* wait for end of all of tasks */
+        int[] results = await Task.WhenAll(tasks);
+
+        /* show error message id 'doWorkAsync' task failed */
+        if (results[1] > 0)
+            Console.WriteLine("An error occurred while executing the app. Execution aborted.");
     }
 
     static (bool isOk, Options? options) CheckArgs(string[] args)
@@ -120,7 +139,8 @@ public static partial class Program
                 .AddTransient<DatFileReader>()
                 .AddTransient<EnviHeaderReader>()
                 //.AddTransient<HeaderHelperFactory>()
-                //.AddTransient<ReadersHelper>()
+                .AddTransient<ReadersHelper>()
+                .AddTransient<SumoCalculator>()
                 .AddLogging((configure) =>
                 {
                     configure.ClearProviders();

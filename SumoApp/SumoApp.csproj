@@ -35,6 +35,7 @@
     <ProjectReference Include="..\..\..\..\Libraries\Net\INAF.Libraries.Net.ConsoleAppsCommon\INAF.Libraries.Net.ConsoleAppsCommon\INAF.Libraries.Net.ConsoleAppsCommon.csproj" />
     <ProjectReference Include="..\..\..\..\Libraries\Net\INAF.Libraries.Net.Data.Readers\INAF.Libraries.Net.Data.Readers\INAF.Libraries.Net.Data.Readers.csproj" />
     <ProjectReference Include="..\..\..\..\Libraries\Net\INAF.Libraries.Net.Log\INAF.Libraries.Net.Log\INAF.Libraries.Net.Log.csproj" />
+    <ProjectReference Include="..\..\..\..\Libraries\Net\INAF.Libraries.Net.Sumo\INAF.Libraries.Net.Sumo\INAF.Libraries.Net.Sumo.csproj" />
   </ItemGroup>
 
   <ItemGroup>
