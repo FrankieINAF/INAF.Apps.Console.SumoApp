@@ -6,6 +6,7 @@ using INAF.Libraries.Net.Data.Results;
 using INAF.Libraries.Net.Extensions;
 using INAF.Libraries.Net.Log;
 using INAF.Libraries.Net.Sumo;
+using INAF.Libraries.Net.Sumo.Models;
 using Microsoft.Extensions.DependencyInjection;
 using static INAF.Libraries.Net.Log.Values.Enums;
 
@@ -58,23 +59,34 @@ namespace INAF.Apps.Console.SumoApp
             }
 
             var enviHeader = qube.Header as EnviHeader;
-            if (enviHeader == null) {
+            if (enviHeader == null)
+            {
                 logHelper.add($"ENVI header is null, something went wrong with reading header from qube: {dataFilepath}", LogMessageType.Error, LogVerbosity.None);
                 return INAF.Libraries.Net.Data.Readers.Values.Constants.ERROR_CODE;
             }
 
-            int band = 1;
-            var bandAs2DArray = qube.getBandAs2DArray<float>(band);
-            if (bandAs2DArray == null || bandAs2DArray.Values == null)
+            if (!enviHeader.BandNames.IsAny())
             {
-                logHelper.add($"Generic array is null, something went wrong with reading data from qube: {dataFilepath}", LogMessageType.Error, LogVerbosity.None);
+                logHelper.add($"ENVI header does not contain band names, something went wrong with reading header from qube: {dataFilepath}", LogMessageType.Error, LogVerbosity.None);
                 return INAF.Libraries.Net.Data.Readers.Values.Constants.ERROR_CODE;
             }
 
-            string histogramName = (enviHeader.BandNames.IsAny() ? enviHeader.BandNames![band] : "test");
-            sumoCalculator.createHistogram(bandAs2DArray.Values, histogramName, inputParamsModel.OutputFilesModel.Path);
+            List<ParameterInfoModel> parametersInfo = new List<ParameterInfoModel>();
+            int bandsNum = enviHeader.BandNames!.Length;
+            for (int i = 1; i < bandsNum + 1; i++)
+            {
+                var bandAs2DArray = qube.getBandAs2DArray<float>(i);
+                if (bandAs2DArray == null || bandAs2DArray.Values == null)
+                {
+                    logHelper.add($"Band {i} is null, something went wrong with reading data from qube: {dataFilepath}", LogMessageType.Error, LogVerbosity.None);
+                    return INAF.Libraries.Net.Data.Readers.Values.Constants.ERROR_CODE;
+                }
 
+                string histogramName = (enviHeader.BandNames.IsAny() ? enviHeader.BandNames![i - 1] : $"test{i - 1}");
+                parametersInfo.Add(new ParameterInfoModel(histogramName, bandAs2DArray.Values));
+            }
 
+            sumoCalculator.doWork(parametersInfo, inputParamsModel.OutputFilesModel.Path);
 
             return 0; // Return success code
         }
