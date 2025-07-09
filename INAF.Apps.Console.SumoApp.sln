@@ -21,6 +21,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "INAF.Libraries.Net.Extensio
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "INAF.Libraries.Net.Math", "..\..\..\Libraries\Net\INAF.Libraries.Net.Math\INAF.Libraries.Net.Math\INAF.Libraries.Net.Math.csproj", "{14B6F841-93EB-E81D-9541-322A6C52BDFD}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "INAF.Libraries.Net.Parallelization", "..\..\..\Libraries\Net\INAF.Libraries.Net.Parallelization\INAF.Libraries.Net.Parallelization\INAF.Libraries.Net.Parallelization.csproj", "{A4B38A06-B6CA-C8CE-A570-01DA2DC44676}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -63,6 +65,10 @@ Global
 		{14B6F841-93EB-E81D-9541-322A6C52BDFD}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{14B6F841-93EB-E81D-9541-322A6C52BDFD}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{14B6F841-93EB-E81D-9541-322A6C52BDFD}.Release|Any CPU.Build.0 = Release|Any CPU
+		{A4B38A06-B6CA-C8CE-A570-01DA2DC44676}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A4B38A06-B6CA-C8CE-A570-01DA2DC44676}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A4B38A06-B6CA-C8CE-A570-01DA2DC44676}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A4B38A06-B6CA-C8CE-A570-01DA2DC44676}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
