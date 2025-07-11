@@ -4,6 +4,7 @@ using INAF.Libraries.Net.Data.Readers.BinaryFiles;
 using INAF.Libraries.Net.Data.Readers.BinaryFiles.Header;
 using INAF.Libraries.Net.Data.Readers.Helpers;
 using INAF.Libraries.Net.Log;
+using INAF.Libraries.Net.Math.Clustering;
 using INAF.Libraries.Net.Sumo;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -137,6 +138,7 @@ public static partial class Program
                 .AddSingleton<LogHelper>()
                 .AddTransient<AppSettingsCheckHelper>()
                 .AddTransient<DatFileReader>()
+                .AddTransient<DbscanHelper>()
                 .AddTransient<EnviHeaderReader>()
                 //.AddTransient<HeaderHelperFactory>()
                 .AddTransient<ReadersHelper>()
