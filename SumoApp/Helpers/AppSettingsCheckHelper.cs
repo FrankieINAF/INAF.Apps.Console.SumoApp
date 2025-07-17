@@ -1,9 +1,11 @@
 ﻿using INAF.Libraries.Net.ConsoleAppsCommon.Models;
 using INAF.Libraries.Net.ResourcesManager;
+using INAF.Libraries.Net.Sumo.RunParams;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using System.ComponentModel.DataAnnotations;
 using System.Diagnostics.CodeAnalysis;
+using System.Reflection.Metadata;
 
 namespace SumoApp.Helpers
 {
@@ -18,12 +20,22 @@ namespace SumoApp.Helpers
             textManager = new TextManager("SumoApp.Properties.Resources", assembly: typeof(AppSettingsCheckHelper).Assembly);
         }
 
+        public RunParams? RunParams { get; private set; }
+
         public override bool validateProcedure()
         {
             bool isOk = true;
             List<string> errors = new List<string>();
 
-            /* 1) validate input settings */
+            /* 1) validate Sumo params */
+            var sumoParams = new RunParams();
+            configuration.Bind("AppSettings:SumoParams", sumoParams);
+
+            (bool sumoIsOk, List<string>? sumoErrors) sumoValidationResult = validateSumoParams(sumoParams);
+            if (!sumoValidationResult.sumoIsOk && sumoValidationResult.sumoErrors != null)
+                errors.AddRange(sumoValidationResult.sumoErrors);
+
+            /* 2) validate input settings */
             var inputFilesModel = new InputFilesModel();
             configuration.Bind("AppSettings:Input", inputFilesModel);
 
@@ -31,7 +43,7 @@ namespace SumoApp.Helpers
             if (!inputValidationResult.inputIsOk && inputValidationResult.inputErrors != null)
                 errors.AddRange(inputValidationResult.inputErrors);
 
-            /* 4) validate output settings */
+            /* 3) validate output settings */
             (bool outputIsOk, List<string> outputErrors) outputValidationResult = validateOuputSettings();
             if (!outputValidationResult.outputIsOk)
                 errors.AddRange(outputValidationResult.outputErrors);
@@ -45,6 +57,72 @@ namespace SumoApp.Helpers
             }
 
             return isOk;
+        }
+
+        private (bool isOk, List<string>? propertiesValidation) validateSumoParams(RunParams sumoParams)
+        {
+            bool isOk = true;
+            List<string>? exMsgs = new List<string>();
+
+            // Create an instance of RunParamsValidator
+            RunParamsValidator validator = new RunParamsValidator();
+
+            // Validate the instance of RunParams
+            FluentValidation.Results.ValidationResult results = validator.Validate(sumoParams);
+            if (results.IsValid)
+            {
+                RunParams = sumoParams;
+
+                switch (RunParams.Phase)
+                {
+                    default:
+                        (bool isOk, List<string> exMsgs) phase1Result = tryValidatePhase1(sumoParams.Phase1);
+                        if (!phase1Result.isOk)
+                        {
+                            isOk = false;
+                            exMsgs.AddRange(phase1Result.exMsgs);
+                        }
+                        break;
+                }
+            }
+            else
+            {
+                isOk = false;
+                exMsgs = new List<string>();
+                foreach (var failure in results.Errors)
+                {
+                    exMsgs.Add($"Property {failure.PropertyName} failed validation. Error was: {failure.ErrorMessage}");
+                }
+            }
+
+            return (isOk, exMsgs);
+        }
+
+        private (bool isOk, List<string> exMsgs) tryValidatePhase1(Phase1Model? phase1Model)
+        {
+            bool isOk = true;
+            List<string> exMsgs = new List<string>(); 
+
+            if (phase1Model != null)
+            {
+                Phase1Validator phase1Validator = new Phase1Validator();
+                FluentValidation.Results.ValidationResult phase1Results = phase1Validator.Validate(phase1Model);
+                if (!phase1Results.IsValid)
+                {
+                    isOk = false;
+                    foreach (var failure in phase1Results.Errors)
+                    {
+                        exMsgs.Add($"Phase1 - Property {failure.PropertyName} failed validation. Error was: {failure.ErrorMessage}");
+                    }
+                }
+            }
+            else
+            {
+                isOk = false;
+                exMsgs.Add($"Phase1 item not found in SumoParams");
+            }
+
+            return (isOk, exMsgs);
         }
 
         [RequiresUnreferencedCode("Calls System.ComponentModel.DataAnnotations.ValidationContext.ValidationContext(Object)")]
@@ -81,7 +159,7 @@ namespace SumoApp.Helpers
             }
 
             if (isOk)
-                InputParamsModel.InputFilesModel = inputFilesModel;
+                IOParamsModel.InputFilesModel = inputFilesModel;
 
             return (isOk, errors);
         }
@@ -111,7 +189,7 @@ namespace SumoApp.Helpers
             }
 
             if (isOk)
-                InputParamsModel.OutputFilesModel = outputFilesModel;
+                IOParamsModel.OutputFilesModel = outputFilesModel;
 
             return (isOk, errors);
         }

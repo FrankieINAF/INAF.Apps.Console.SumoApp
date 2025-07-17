@@ -7,6 +7,7 @@ using INAF.Libraries.Net.Extensions;
 using INAF.Libraries.Net.Log;
 using INAF.Libraries.Net.Sumo;
 using INAF.Libraries.Net.Sumo.Models;
+using INAF.Libraries.Net.Sumo.RunParams;
 using Microsoft.Extensions.DependencyInjection;
 using static INAF.Libraries.Net.Log.Values.Enums;
 
@@ -15,40 +16,56 @@ namespace INAF.Apps.Console.SumoApp
     internal class Worker
     {
         private readonly IServiceProvider serviceProvider;
-        private readonly SumoCalculator sumoCalculator;
+        private readonly Calculator calculator;
         private readonly LogHelper logHelper;
 
         public Worker(IServiceProvider serviceProvider,
-                      SumoCalculator sumoCalculator,
+                      Calculator sumoCalculator,
                       LogHelper logHelper)
         {
             this.serviceProvider = serviceProvider;
-            this.sumoCalculator = sumoCalculator;
+            this.calculator = sumoCalculator;
             this.logHelper = logHelper;
         }
 
-        public async Task<int> doWorkAsync(InputParamsModel inputParamsModel)
+        public async Task<int> doWorkAsync(RunParams runParams,
+                                           IOParamsModel ioParamsModel)
         {
-            if (inputParamsModel == null)
+            if (ioParamsModel == null)
             {
                 logHelper.add("Something went wrong with input params in setttings file, please check used values.", LogMessageType.Error, LogVerbosity.None);
                 return INAF.Libraries.Net.Data.Readers.Values.Constants.ERROR_CODE;
             }
 
-            if (inputParamsModel.InputFilesModel == null)
+            if (ioParamsModel.InputFilesModel == null)
             {
                 logHelper.add("Something went wrong with input files in setttings file, please check used path and names.", LogMessageType.Error, LogVerbosity.None);
                 return INAF.Libraries.Net.Data.Readers.Values.Constants.ERROR_CODE;
             }
 
-            if (inputParamsModel.OutputFilesModel == null)
+            if (ioParamsModel.OutputFilesModel == null)
             {
                 logHelper.add("Something went wrong with output files in setttings file, please check used path and names.", LogMessageType.Error, LogVerbosity.None);
                 return INAF.Libraries.Net.Data.Readers.Values.Constants.ERROR_CODE;
             }
 
+            switch (runParams.Phase)
+            {
+                default:
+                    if (runParams.Phase1 == null)
+                    {
+                        logHelper.add("Something went wrong with Phase1: it is null.");
+                        return INAF.Libraries.Net.Data.Readers.Values.Constants.ERROR_CODE;
+                    }
+                    return await executePhase1Async(runParams.Phase1, ioParamsModel);
+            }
+        }
+
+        private async Task<int> executePhase1Async(Phase1Model phase1Model,
+                                                   IOParamsModel ioParamsModel)
+        {
             var readersHelper = serviceProvider.GetRequiredService<ReadersHelper>();
-            string dataFilepath = Path.Combine(inputParamsModel.InputFilesModel.FolderPath, inputParamsModel.InputFilesModel.DataFilename);
+            string dataFilepath = Path.Combine(ioParamsModel.InputFilesModel!.FolderPath, ioParamsModel.InputFilesModel.DataFilename);
             Qube? qube = await readersHelper.readEnviFileProcedureAsync(dataFilepath,
                                                                         variablesToBeUsed: null,
                                                                         useGuessDatFilepath: true);
@@ -86,7 +103,11 @@ namespace INAF.Apps.Console.SumoApp
                 parametersInfo.Add(new ParameterInfoModel(histogramName, bandAs2DArray.Values));
             }
 
-            sumoCalculator.doWork(parametersInfo, inputParamsModel.OutputFilesModel.Path);
+            string outputPath = Path.Combine(ioParamsModel.OutputFilesModel!.Path, "phase1");
+            if (!Directory.Exists(outputPath))
+                Directory.CreateDirectory(outputPath);
+
+            calculator.executePhase1(parametersInfo, phase1Model, outputPath);
 
             return 0; // Return success code
         }

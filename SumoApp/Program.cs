@@ -45,7 +45,13 @@ public static partial class Program
         if (!appSettingsCheckHelper.validateProcedure())
             return;
 
-        if (appSettingsCheckHelper.InputParamsModel == null)
+        if (appSettingsCheckHelper.RunParams == null)
+        {
+            Console.WriteLine("Run parameters are null. Execution aborted.");
+            return;
+        }
+
+        if (appSettingsCheckHelper.IOParamsModel == null)
         {
             Console.WriteLine("Input parameters model is null. Execution aborted.");
             return;
@@ -58,7 +64,8 @@ public static partial class Program
         List<Task<int>> tasks =
         [
             logHelper.startShowingLogMessagesAsync(checkResult.options.LogVerbosity),
-            workerInstance.doWorkAsync(appSettingsCheckHelper.InputParamsModel)
+            workerInstance.doWorkAsync(appSettingsCheckHelper.RunParams, 
+                                       appSettingsCheckHelper.IOParamsModel)
         ];
 
         /* wait for end of all of tasks */
@@ -142,7 +149,7 @@ public static partial class Program
                 .AddTransient<EnviHeaderReader>()
                 //.AddTransient<HeaderHelperFactory>()
                 .AddTransient<ReadersHelper>()
-                .AddTransient<SumoCalculator>()
+                .AddTransient<Calculator>()
                 .AddLogging((configure) =>
                 {
                     configure.ClearProviders();
