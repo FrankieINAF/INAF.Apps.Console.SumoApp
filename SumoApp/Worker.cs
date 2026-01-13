@@ -122,7 +122,7 @@ namespace INAF.Apps.Console.SumoApp
                 }
 
                 string histogramName = (enviHeader.BandNames.IsAny() ? enviHeader.BandNames![i - 1] : $"test{i - 1}");
-                parametersInfo.Add(new ParameterInfoModel(histogramName, bandAs2DArray.Values));
+                parametersInfo.Add(new ParameterInfoModel(i, histogramName, bandAs2DArray.Values));
             }
 
             /* save parameters for being re-used */
