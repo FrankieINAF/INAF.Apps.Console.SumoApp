@@ -102,7 +102,7 @@ public static partial class Program
 
                 if (errors.Any(x => x is VersionRequestedError))
                 {
-                    var assembly = Assembly.Load("GModeApp");
+                    var assembly = Assembly.Load("SumoApp");
                     var companyAttribute = assembly.GetCustomAttribute(typeof(AssemblyCompanyAttribute));
                     Console.WriteLine($"Publisher : {((AssemblyCompanyAttribute)assembly.GetCustomAttribute(typeof(AssemblyCompanyAttribute))).Company}");
                     Console.WriteLine($"Version : {((AssemblyInformationalVersionAttribute)assembly.GetCustomAttribute(typeof(AssemblyInformationalVersionAttribute))).InformationalVersion}");
@@ -140,16 +140,17 @@ public static partial class Program
             .ConfigureServices((hostContext, services) =>
             {
                 services
-                //.AddSingleton<SerialOrParallelHelper>()
-                .AddSingleton<Worker>()
                 .AddSingleton<LogHelper>()
+                .AddSingleton<PhasesCommonItems>()
+                .AddSingleton<Worker>()
+
                 .AddTransient<AppSettingsCheckHelper>()
                 .AddTransient<DatFileReader>()
                 .AddTransient<DbscanHelper>()
                 .AddTransient<EnviHeaderReader>()
-                //.AddTransient<HeaderHelperFactory>()
+                .AddTransient<Phase1Manager>()
+                .AddTransient<Phase2Manager>()
                 .AddTransient<ReadersHelper>()
-                .AddTransient<Calculator>()
                 .AddLogging((configure) =>
                 {
                     configure.ClearProviders();

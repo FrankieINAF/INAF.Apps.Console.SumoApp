@@ -9,6 +9,7 @@ using INAF.Libraries.Net.Sumo;
 using INAF.Libraries.Net.Sumo.Models;
 using INAF.Libraries.Net.Sumo.RunParams;
 using Microsoft.Extensions.DependencyInjection;
+using System.IO;
 using static INAF.Libraries.Net.Log.Values.Enums;
 
 namespace INAF.Apps.Console.SumoApp
@@ -16,15 +17,15 @@ namespace INAF.Apps.Console.SumoApp
     internal class Worker
     {
         private readonly IServiceProvider serviceProvider;
-        private readonly Calculator calculator;
+        private readonly PhasesCommonItems phasesCommonItems;
         private readonly LogHelper logHelper;
 
         public Worker(IServiceProvider serviceProvider,
-                      Calculator sumoCalculator,
+                      PhasesCommonItems phasesCommonItems,
                       LogHelper logHelper)
         {
             this.serviceProvider = serviceProvider;
-            this.calculator = sumoCalculator;
+            this.phasesCommonItems = phasesCommonItems;
             this.logHelper = logHelper;
         }
 
@@ -51,18 +52,39 @@ namespace INAF.Apps.Console.SumoApp
 
             switch (runParams.Phase)
             {
+                case 1:
+                    if (runParams.Phase1 == null)
+                    {
+                        logHelper.add("Something went wrong with Phase1: it is null.");
+                        return INAF.Libraries.Net.Data.Readers.Values.Constants.ERROR_CODE;
+                    }
+                    return await executePhase1Async(runParams.Phase1, ioParamsModel, runParams.ContinueWithPhase2);
+
+                //case 2:
+                //    if (runParams.Phase2 == null)
+                //    {
+                //        logHelper.add("Something went wrong with Phase2: it is null.");
+                //        return INAF.Libraries.Net.Data.Readers.Values.Constants.ERROR_CODE;
+                //    }
+                //    {
+                //        var phase2Manager = serviceProvider.GetRequiredService<Phase2Manager>();
+                //        phase2Manager.execute(ioParamsModel.OutputFilesModel.Path);
+                //        return 0; // Return success code
+                //    }
+
                 default:
                     if (runParams.Phase1 == null)
                     {
                         logHelper.add("Something went wrong with Phase1: it is null.");
                         return INAF.Libraries.Net.Data.Readers.Values.Constants.ERROR_CODE;
                     }
-                    return await executePhase1Async(runParams.Phase1, ioParamsModel);
+                    return await executePhase1Async(runParams.Phase1, ioParamsModel, runParams.ContinueWithPhase2);
             }
         }
 
         private async Task<int> executePhase1Async(Phase1Model phase1Model,
-                                                   IOParamsModel ioParamsModel)
+                                                   IOParamsModel ioParamsModel,
+                                                   bool continueWithPhase2)
         {
             var readersHelper = serviceProvider.GetRequiredService<ReadersHelper>();
             string dataFilepath = Path.Combine(ioParamsModel.InputFilesModel!.FolderPath, ioParamsModel.InputFilesModel.DataFilename);
@@ -103,11 +125,39 @@ namespace INAF.Apps.Console.SumoApp
                 parametersInfo.Add(new ParameterInfoModel(histogramName, bandAs2DArray.Values));
             }
 
-            string outputPath = Path.Combine(ioParamsModel.OutputFilesModel!.Path, "phase1");
-            if (!Directory.Exists(outputPath))
-                Directory.CreateDirectory(outputPath);
+            /* save parameters for being re-used */
+            phasesCommonItems.setParametersInfo(parametersInfo);
 
-            calculator.executePhase1(parametersInfo, phase1Model, outputPath);
+            ///* execute phase 2 */
+            //string outputPathPhase2 = Path.Combine(ioParamsModel.OutputFilesModel!.Path, "phase2");
+            //if (!Directory.Exists(outputPathPhase2))
+            //    Directory.CreateDirectory(outputPathPhase2);
+
+            //var phase2Manager = serviceProvider.GetRequiredService<Phase2Manager>();
+            //phase2Manager.execute(outputPathPhase2);
+
+            string outputPathPhase1 = Path.Combine(ioParamsModel.OutputFilesModel!.Path, "phase1");
+            if (Directory.Exists(outputPathPhase1))
+                Directory.Delete(outputPathPhase1, true);
+            else
+                Directory.CreateDirectory(outputPathPhase1);
+
+            /* execute phase 1 */
+            var phase1Manager = serviceProvider.GetRequiredService<Phase1Manager>();
+            phase1Manager.execute(parametersInfo, phase1Model, outputPathPhase1);
+
+            if (!continueWithPhase2)
+                return 0;
+
+            /* execute phase 2 */
+            string outputPathPhase2 = Path.Combine(ioParamsModel.OutputFilesModel!.Path, "phase2");
+            if (Directory.Exists(outputPathPhase2))
+                Directory.Delete(outputPathPhase2, recursive: true);
+            else
+                Directory.CreateDirectory(outputPathPhase2);
+
+            var phase2Manager = serviceProvider.GetRequiredService<Phase2Manager>();
+            phase2Manager.execute(outputPathPhase2);
 
             return 0; // Return success code
         }
