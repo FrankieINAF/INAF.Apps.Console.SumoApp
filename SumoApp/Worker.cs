@@ -58,7 +58,7 @@ namespace INAF.Apps.Console.SumoApp
                         logHelper.add("Something went wrong with Phase1: it is null.");
                         return INAF.Libraries.Net.Data.Readers.Values.Constants.ERROR_CODE;
                     }
-                    return await executePhase1Async(runParams.Phase1, ioParamsModel, runParams.ContinueWithPhase2);
+                    return await executePhase1Async(runParams.Phase1, ioParamsModel, runParams.ContinueWithPhase2, runParams.Phase2);
 
                 //case 2:
                 //    if (runParams.Phase2 == null)
@@ -78,13 +78,14 @@ namespace INAF.Apps.Console.SumoApp
                         logHelper.add("Something went wrong with Phase1: it is null.");
                         return INAF.Libraries.Net.Data.Readers.Values.Constants.ERROR_CODE;
                     }
-                    return await executePhase1Async(runParams.Phase1, ioParamsModel, runParams.ContinueWithPhase2);
+                    return await executePhase1Async(runParams.Phase1, ioParamsModel, runParams.ContinueWithPhase2, runParams.Phase2);
             }
         }
 
         private async Task<int> executePhase1Async(Phase1Model phase1Model,
                                                    IOParamsModel ioParamsModel,
-                                                   bool continueWithPhase2)
+                                                   bool continueWithPhase2,
+                                                   Phase2Model? phase2Model = null)
         {
             var readersHelper = serviceProvider.GetRequiredService<ReadersHelper>();
             string dataFilepath = Path.Combine(ioParamsModel.InputFilesModel!.FolderPath, ioParamsModel.InputFilesModel.DataFilename);
@@ -128,38 +129,47 @@ namespace INAF.Apps.Console.SumoApp
             /* save parameters for being re-used */
             phasesCommonItems.setParametersInfo(parametersInfo);
 
-            ///* execute phase 2 */
-            //string outputPathPhase2 = Path.Combine(ioParamsModel.OutputFilesModel!.Path, "phase2");
-            //if (!Directory.Exists(outputPathPhase2))
-            //    Directory.CreateDirectory(outputPathPhase2);
-
-            //var phase2Manager = serviceProvider.GetRequiredService<Phase2Manager>();
-            //phase2Manager.execute(outputPathPhase2);
-
+            /* create folder for saving results from phase 1 */
             string outputPathPhase1 = Path.Combine(ioParamsModel.OutputFilesModel!.Path, "phase1");
             if (Directory.Exists(outputPathPhase1))
                 Directory.Delete(outputPathPhase1, true);
-            else
-                Directory.CreateDirectory(outputPathPhase1);
+
+            Directory.CreateDirectory(outputPathPhase1);
 
             /* execute phase 1 */
             var phase1Manager = serviceProvider.GetRequiredService<Phase1Manager>();
             phase1Manager.execute(parametersInfo, phase1Model, outputPathPhase1);
 
             if (!continueWithPhase2)
+            {
+                logHelper.setCompleted();
                 return 0;
+            }
 
-            /* execute phase 2 */
+            if (phase2Model == null)
+            {
+                logHelper.add("Something went wrong with Phase2: it is null.");
+                return INAF.Libraries.Net.Data.Readers.Values.Constants.ERROR_CODE;
+            }
+
+            executePhase2(phase2Model, ioParamsModel);
+
+            logHelper.setCompleted();
+            return 0; // Return success code
+        }
+
+        public void executePhase2(Phase2Model phase2Model,
+                                  IOParamsModel ioParamsModel)
+        {
+            /* create folder for saving results from phase 2 */
             string outputPathPhase2 = Path.Combine(ioParamsModel.OutputFilesModel!.Path, "phase2");
             if (Directory.Exists(outputPathPhase2))
                 Directory.Delete(outputPathPhase2, recursive: true);
-            else
-                Directory.CreateDirectory(outputPathPhase2);
+            Directory.CreateDirectory(outputPathPhase2);
 
+            /* execute phase 2 */
             var phase2Manager = serviceProvider.GetRequiredService<Phase2Manager>();
-            phase2Manager.execute(outputPathPhase2);
-
-            return 0; // Return success code
+            phase2Manager.execute(phase2Model, outputPathPhase2);
         }
     }
 }
