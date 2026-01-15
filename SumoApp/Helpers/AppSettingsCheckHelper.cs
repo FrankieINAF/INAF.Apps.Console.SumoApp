@@ -28,12 +28,29 @@ namespace SumoApp.Helpers
             List<string> errors = new List<string>();
 
             /* 1) validate Sumo params */
-            var sumoParams = new RunParams();
-            configuration.Bind("AppSettings:SumoParams", sumoParams);
+            var sumoParamsSection = configuration.GetSection("AppSettings:SumoParams");
+            if (!sumoParamsSection.Exists())
+            {
+                isOk = false;
+                errors.Add("Configuration section 'AppSettings:SumoParams' not found in appsettings.json");
+            }
+            else
+            {
+                var sumoParams = new RunParams();
+                try
+                {
+                    sumoParamsSection.Bind(sumoParams);
 
-            (bool sumoIsOk, List<string>? sumoErrors) sumoValidationResult = validateSumoParams(sumoParams);
-            if (!sumoValidationResult.sumoIsOk && sumoValidationResult.sumoErrors != null)
-                errors.AddRange(sumoValidationResult.sumoErrors);
+                    (bool sumoIsOk, List<string>? sumoErrors) sumoValidationResult = validateSumoParams(sumoParams);
+                    if (!sumoValidationResult.sumoIsOk && sumoValidationResult.sumoErrors != null)
+                        errors.AddRange(sumoValidationResult.sumoErrors);
+                }
+                catch (InvalidOperationException ex)
+                {
+                    isOk = false;
+                    errors.Add($"Configuration binding error in SumoParams: {ex.Message}");
+                }
+            }
 
             /* 2) validate input settings */
             var inputFilesModel = new InputFilesModel();
@@ -107,6 +124,36 @@ namespace SumoApp.Helpers
 
             if (phase1Model != null)
             {
+                /* Check and set defaults for HistogramsDims if Width or Height is 0 */
+                if (phase1Model.HistogramsDims != null)
+                {
+                    if (phase1Model.HistogramsDims.Width == 0)
+                        phase1Model.HistogramsDims.Width = ImageDims.DefaultWidth;
+                    
+                    if (phase1Model.HistogramsDims.Height == 0)
+                        phase1Model.HistogramsDims.Height = ImageDims.DefaultHeight;
+                }
+
+                /* Check and set defaults for ScatterPlotsDims if Width or Height is 0 */
+                if (phase1Model.ScatterPlotsDims != null)
+                {
+                    if (phase1Model.ScatterPlotsDims.Width == 0)
+                        phase1Model.ScatterPlotsDims.Width = ImageDims.DefaultWidth;
+                    
+                    if (phase1Model.ScatterPlotsDims.Height == 0)
+                        phase1Model.ScatterPlotsDims.Height = ImageDims.DefaultHeight;
+                }
+
+                /* Check and set defaults for MergedImagesDims if Width or Height is 0 */
+                if (phase1Model.MergedImagesDims != null)
+                {
+                    if (phase1Model.MergedImagesDims.Width == 0)
+                        phase1Model.MergedImagesDims.Width = ImageDims.DefaultMergedImageWidth;
+                    
+                    if (phase1Model.MergedImagesDims.Height == 0)
+                        phase1Model.MergedImagesDims.Height = ImageDims.DefaultMergedImageHeight;
+                }
+
                 Phase1Validator phase1Validator = new Phase1Validator();
                 FluentValidation.Results.ValidationResult phase1Results = phase1Validator.Validate(phase1Model);
                 if (!phase1Results.IsValid)

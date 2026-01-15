@@ -112,7 +112,10 @@ namespace INAF.Apps.Console.SumoApp
 
             /* execute phase 1 */
             var phase1Manager = serviceProvider.GetRequiredService<Phase1Manager>();
-            executionCode = phase1Manager.execute(phasesCommonItems.ParametersInfo, phase1Model, ioParamsModel.OutputFilesModel!.Path, outputPathPhase1);
+            executionCode = phase1Manager.execute(phasesCommonItems.ParametersInfo, 
+                                                  phase1Model,
+                                                  ioParamsModel.OutputFilesModel!.Path, 
+                                                  outputPathPhase1);
             if (executionCode != INAF.Libraries.Net.Data.Readers.Values.Constants.SUCCESS_CODE)
             {
                 logHelper.add("Something went wrong during Phase1 execution.");
