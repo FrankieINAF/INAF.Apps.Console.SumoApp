@@ -140,21 +140,6 @@ public static partial class Program
             optionsObj = options;
         });
 
-        //if (!isOk)
-        //    return (isOk, optionsObj);
-        ///* 2) if args has been apparently parsed, then check the other options */
-        //if (!File.Exists(optionsObj!.SettingsPath))
-        //{
-        //    Console.WriteLine("The settingspath option is incorrect. Check the passed argument");
-        //    isOk = false;
-        //}
-
-        //if (optionsObj.Phase != 1 && optionsObj.Phase != 2)
-        //{
-        //    Console.WriteLine("The phase option is incorrect. Allowed values are: 1, 2");
-        //    isOk = false;
-        //}
-
         return (isOk, optionsObj);
     }
 
