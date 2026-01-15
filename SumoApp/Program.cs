@@ -84,14 +84,14 @@ public static partial class Program
         Options? optionsObj = null;
 
         /* 1) check args values */
-        var parser = new Parser(configuration =>
+        var parser = new Parser(settings =>
         {
-            configuration.AutoHelp = true;
-            configuration.AutoVersion = true;
-            configuration.EnableDashDash = true;
-            configuration.CaseSensitive = false;
-            configuration.IgnoreUnknownArguments = true;
-            configuration.HelpWriter = Console.Error;
+            settings.AutoHelp = true;
+            settings.AutoVersion = true;
+            settings.EnableDashDash = true;
+            settings.CaseSensitive = false;
+            settings.IgnoreUnknownArguments = true;
+            settings.HelpWriter = Console.Error;
         });
         var result = parser.ParseArguments<Options>(args);
         result.WithNotParsed((errors) =>
@@ -122,19 +122,38 @@ public static partial class Program
         });
         result.WithParsed<Options>((options) =>
         {
+            if (options.Phase != 1 && options.Phase != 2)
+            {
+                Console.WriteLine("The phase option is incorrect. Allowed values are: 1, 2");
+                isOk = false;
+                return;
+            }
+
+            if (!File.Exists(options!.SettingsPath))
+            {
+                Console.WriteLine("The settingspath option is incorrect. Check the passed argument");
+                isOk = false;
+                return;
+            }
+
             isOk = true;
             optionsObj = options;
         });
 
-        /* 2) if args has been apparently parsed, then check the settings file existance */
-        if (isOk)
-        {
-            if (!File.Exists(optionsObj!.SettingsPath))
-            {
-                Console.WriteLine("The settingspath option is incorrect. Check the passed argument");
-                isOk = false;
-            }
-        }
+        //if (!isOk)
+        //    return (isOk, optionsObj);
+        ///* 2) if args has been apparently parsed, then check the other options */
+        //if (!File.Exists(optionsObj!.SettingsPath))
+        //{
+        //    Console.WriteLine("The settingspath option is incorrect. Check the passed argument");
+        //    isOk = false;
+        //}
+
+        //if (optionsObj.Phase != 1 && optionsObj.Phase != 2)
+        //{
+        //    Console.WriteLine("The phase option is incorrect. Allowed values are: 1, 2");
+        //    isOk = false;
+        //}
 
         return (isOk, optionsObj);
     }

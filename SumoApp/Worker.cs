@@ -83,12 +83,9 @@ namespace INAF.Apps.Console.SumoApp
                     return executePhase2(runParams.Phase2, ioParamsModel, ioParamsModel.OutputFilesModel!.Path, loadingDatFilesRequired);
 
                 default:
-                    if (runParams.Phase1 == null)
-                    {
-                        logHelper.add("Something went wrong with Phase1: it is null.");
-                        return INAF.Libraries.Net.Data.Readers.Values.Constants.ERROR_CODE;
-                    }
-                    return await executePhase1Async(runParams.Phase1, ioParamsModel, continueWithPhase2, runParams.Phase2);
+                    logHelper.add("Something went wrong with selected phase: value not allowed.");
+                    logHelper.setCompleted();
+                    return INAF.Libraries.Net.Data.Readers.Values.Constants.ERROR_CODE;
             }
         }
 
