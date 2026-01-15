@@ -30,7 +30,9 @@ namespace INAF.Apps.Console.SumoApp
         }
 
         public async Task<int> doWorkAsync(RunParams runParams,
-                                           IOParamsModel ioParamsModel)
+                                           IOParamsModel ioParamsModel,
+                                           int phase,
+                                           bool continueWithPhase2)
         {
             if (ioParamsModel == null)
             {
@@ -50,7 +52,7 @@ namespace INAF.Apps.Console.SumoApp
                 return INAF.Libraries.Net.Data.Readers.Values.Constants.ERROR_CODE;
             }
 
-            switch (runParams.Phase)
+            switch (phase)
             {
                 case 1:
                     if (runParams.Phase1 == null)
@@ -58,19 +60,27 @@ namespace INAF.Apps.Console.SumoApp
                         logHelper.add("Something went wrong with Phase1: it is null.");
                         return INAF.Libraries.Net.Data.Readers.Values.Constants.ERROR_CODE;
                     }
-                    return await executePhase1Async(runParams.Phase1, ioParamsModel, runParams.ContinueWithPhase2, runParams.Phase2);
+                    return await executePhase1Async(runParams.Phase1, ioParamsModel, continueWithPhase2, runParams.Phase2);
 
-                //case 2:
-                //    if (runParams.Phase2 == null)
-                //    {
-                //        logHelper.add("Something went wrong with Phase2: it is null.");
-                //        return INAF.Libraries.Net.Data.Readers.Values.Constants.ERROR_CODE;
-                //    }
-                //    {
-                //        var phase2Manager = serviceProvider.GetRequiredService<Phase2Manager>();
-                //        phase2Manager.execute(ioParamsModel.OutputFilesModel.Path);
-                //        return 0; // Return success code
-                //    }
+                case 2:
+                    if (runParams.Phase2 == null)
+                    {
+                        logHelper.add("Something went wrong with Phase2: it is null.");
+                        return INAF.Libraries.Net.Data.Readers.Values.Constants.ERROR_CODE;
+                    }
+
+                    /* read input data */
+                    int executionCode = await readQubeAsync(ioParamsModel);
+                    if (executionCode != INAF.Libraries.Net.Data.Readers.Values.Constants.SUCCESS_CODE)
+                    {
+                        logHelper.add("Something went wrong during reading input data.");
+                        logHelper.setCompleted();
+                        return executionCode;
+                    }
+
+                    var phase2Manager = serviceProvider.GetRequiredService<Phase2Manager>();
+                    bool loadingDatFilesRequired = true; // true when phase 2 is executed alone
+                    return executePhase2(runParams.Phase2, ioParamsModel, ioParamsModel.OutputFilesModel!.Path, loadingDatFilesRequired);
 
                 default:
                     if (runParams.Phase1 == null)
@@ -78,7 +88,7 @@ namespace INAF.Apps.Console.SumoApp
                         logHelper.add("Something went wrong with Phase1: it is null.");
                         return INAF.Libraries.Net.Data.Readers.Values.Constants.ERROR_CODE;
                     }
-                    return await executePhase1Async(runParams.Phase1, ioParamsModel, runParams.ContinueWithPhase2, runParams.Phase2);
+                    return await executePhase1Async(runParams.Phase1, ioParamsModel, continueWithPhase2, runParams.Phase2);
             }
         }
 
@@ -86,6 +96,70 @@ namespace INAF.Apps.Console.SumoApp
                                                    IOParamsModel ioParamsModel,
                                                    bool continueWithPhase2,
                                                    Phase2Model? phase2Model = null)
+        {
+            /* read input data */
+            int executionCode = await readQubeAsync(ioParamsModel);
+            if (executionCode != INAF.Libraries.Net.Data.Readers.Values.Constants.SUCCESS_CODE)
+            {
+                logHelper.add("Something went wrong during reading input data.");
+                logHelper.setCompleted();
+                return executionCode;
+            }
+
+            /* create folder for saving results from phase 1 */
+            string outputPathPhase1 = Path.Combine(ioParamsModel.OutputFilesModel!.Path, "phase1");
+            if (Directory.Exists(outputPathPhase1))
+                Directory.Delete(outputPathPhase1, true);
+
+            Directory.CreateDirectory(outputPathPhase1);
+
+            /* execute phase 1 */
+            var phase1Manager = serviceProvider.GetRequiredService<Phase1Manager>();
+            executionCode = phase1Manager.execute(phasesCommonItems.ParametersInfo, phase1Model, ioParamsModel.OutputFilesModel!.Path, outputPathPhase1);
+            if (executionCode != INAF.Libraries.Net.Data.Readers.Values.Constants.SUCCESS_CODE)
+            {
+                logHelper.add("Something went wrong during Phase1 execution.");
+                logHelper.setCompleted();
+                return executionCode;
+            }
+
+            if (!continueWithPhase2)
+            {
+                logHelper.setCompleted();
+                return INAF.Libraries.Net.Data.Readers.Values.Constants.SUCCESS_CODE;
+            }
+
+            if (phase2Model == null)
+            {
+                logHelper.add("Something went wrong with Phase2: it is null.");
+                return INAF.Libraries.Net.Data.Readers.Values.Constants.ERROR_CODE;
+            }
+
+            /* execute phase 2 */
+            return executePhase2(phase2Model, ioParamsModel, ioParamsModel.OutputFilesModel!.Path);
+        }
+
+        public int executePhase2(Phase2Model phase2Model,
+                                 IOParamsModel ioParamsModel,
+                                 string outputPath,
+                                 bool loadingDatFilesRequired = false)
+        {
+            /* create folder for saving results from phase 2 */
+            string outputPathPhase2 = Path.Combine(ioParamsModel.OutputFilesModel!.Path, "phase2");
+            if (Directory.Exists(outputPathPhase2))
+                Directory.Delete(outputPathPhase2, recursive: true);
+            Directory.CreateDirectory(outputPathPhase2);
+
+            /* execute phase 2 */
+            var phase2Manager = serviceProvider.GetRequiredService<Phase2Manager>();
+            int executionCode = phase2Manager.execute(phase2Model, outputPath, outputPathPhase2, loadingDatFilesRequired);
+
+            logHelper.setCompleted();
+
+            return executionCode;
+        }
+
+        private async Task<int> readQubeAsync(IOParamsModel ioParamsModel)
         {
             var readersHelper = serviceProvider.GetRequiredService<ReadersHelper>();
             string dataFilepath = Path.Combine(ioParamsModel.InputFilesModel!.FolderPath, ioParamsModel.InputFilesModel.DataFilename);
@@ -129,47 +203,7 @@ namespace INAF.Apps.Console.SumoApp
             /* save parameters for being re-used */
             phasesCommonItems.setParametersInfo(parametersInfo);
 
-            /* create folder for saving results from phase 1 */
-            string outputPathPhase1 = Path.Combine(ioParamsModel.OutputFilesModel!.Path, "phase1");
-            if (Directory.Exists(outputPathPhase1))
-                Directory.Delete(outputPathPhase1, true);
-
-            Directory.CreateDirectory(outputPathPhase1);
-
-            /* execute phase 1 */
-            var phase1Manager = serviceProvider.GetRequiredService<Phase1Manager>();
-            phase1Manager.execute(parametersInfo, phase1Model, outputPathPhase1);
-
-            if (!continueWithPhase2)
-            {
-                logHelper.setCompleted();
-                return 0;
-            }
-
-            if (phase2Model == null)
-            {
-                logHelper.add("Something went wrong with Phase2: it is null.");
-                return INAF.Libraries.Net.Data.Readers.Values.Constants.ERROR_CODE;
-            }
-
-            executePhase2(phase2Model, ioParamsModel);
-
-            logHelper.setCompleted();
-            return 0; // Return success code
-        }
-
-        public void executePhase2(Phase2Model phase2Model,
-                                  IOParamsModel ioParamsModel)
-        {
-            /* create folder for saving results from phase 2 */
-            string outputPathPhase2 = Path.Combine(ioParamsModel.OutputFilesModel!.Path, "phase2");
-            if (Directory.Exists(outputPathPhase2))
-                Directory.Delete(outputPathPhase2, recursive: true);
-            Directory.CreateDirectory(outputPathPhase2);
-
-            /* execute phase 2 */
-            var phase2Manager = serviceProvider.GetRequiredService<Phase2Manager>();
-            phase2Manager.execute(phase2Model, outputPathPhase2);
+            return INAF.Libraries.Net.Data.Readers.Values.Constants.SUCCESS_CODE;
         }
     }
 }

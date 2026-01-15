@@ -73,16 +73,18 @@ namespace SumoApp.Helpers
             {
                 RunParams = sumoParams;
 
-                switch (RunParams.Phase)
+                (bool isOk, List<string> exMsgs) phase1Result = tryValidatePhase1(sumoParams.Phase1);
+                if (!phase1Result.isOk)
                 {
-                    default:
-                        (bool isOk, List<string> exMsgs) phase1Result = tryValidatePhase1(sumoParams.Phase1);
-                        if (!phase1Result.isOk)
-                        {
-                            isOk = false;
-                            exMsgs.AddRange(phase1Result.exMsgs);
-                        }
-                        break;
+                    isOk = false;
+                    exMsgs.AddRange(phase1Result.exMsgs);
+                }
+
+                (bool isOk, List<string> exMsgs) phase2Result = tryValidatePhase2(sumoParams.Phase2);
+                if (!phase2Result.isOk)
+                {
+                    isOk = false;
+                    exMsgs.AddRange(phase2Result.exMsgs);
                 }
             }
             else
@@ -120,6 +122,33 @@ namespace SumoApp.Helpers
             {
                 isOk = false;
                 exMsgs.Add($"Phase1 item not found in SumoParams");
+            }
+
+            return (isOk, exMsgs);
+        }
+
+        private (bool isOk, List<string> exMsgs) tryValidatePhase2(Phase2Model? phase2Model)
+        {
+            bool isOk = true;
+            List<string> exMsgs = new List<string>();
+
+            if (phase2Model != null)
+            {
+                Phase2Validator phase2Validator = new Phase2Validator();
+                FluentValidation.Results.ValidationResult phase2Results = phase2Validator.Validate(phase2Model);
+                if (!phase2Results.IsValid)
+                {
+                    isOk = false;
+                    foreach (var failure in phase2Results.Errors)
+                    {
+                        exMsgs.Add($"Phase2 - Property {failure.PropertyName} failed validation. Error was: {failure.ErrorMessage}");
+                    }
+                }
+            }
+            else
+            {
+                isOk = false;
+                exMsgs.Add($"Phase2 item not found in SumoParams");
             }
 
             return (isOk, exMsgs);

@@ -65,7 +65,9 @@ public static partial class Program
         [
             logHelper.startShowingLogMessagesAsync(checkResult.options.LogVerbosity),
             workerInstance.doWorkAsync(appSettingsCheckHelper.RunParams, 
-                                       appSettingsCheckHelper.IOParamsModel)
+                                       appSettingsCheckHelper.IOParamsModel,
+                                       checkResult.options.Phase,
+                                       checkResult.options.ContinueWithPhase2)
         ];
 
         /* wait for end of all of tasks */
@@ -103,10 +105,18 @@ public static partial class Program
                 if (errors.Any(x => x is VersionRequestedError))
                 {
                     var assembly = Assembly.Load("SumoApp");
+                    if (assembly == null)
+                        return;
                     var companyAttribute = assembly.GetCustomAttribute(typeof(AssemblyCompanyAttribute));
-                    Console.WriteLine($"Publisher : {((AssemblyCompanyAttribute)assembly.GetCustomAttribute(typeof(AssemblyCompanyAttribute))).Company}");
-                    Console.WriteLine($"Version : {((AssemblyInformationalVersionAttribute)assembly.GetCustomAttribute(typeof(AssemblyInformationalVersionAttribute))).InformationalVersion}");
-                    Console.WriteLine($"Framework version : {((TargetFrameworkAttribute)assembly.GetCustomAttribute(typeof(TargetFrameworkAttribute))).FrameworkDisplayName}");
+                    Attribute? company = assembly.GetCustomAttribute(typeof(AssemblyCompanyAttribute));
+                    if (company != null)
+                        Console.WriteLine($"Publisher : {((AssemblyCompanyAttribute)company).Company}");
+                    Attribute? version = assembly.GetCustomAttribute(typeof(AssemblyInformationalVersionAttribute));
+                    if (version != null)
+                        Console.WriteLine($"Version : {((AssemblyInformationalVersionAttribute)version).InformationalVersion}");
+                    Attribute? framework = assembly.GetCustomAttribute(typeof(TargetFrameworkAttribute));
+                    if (framework != null)
+                        Console.WriteLine($"Framework version : {((TargetFrameworkAttribute)framework).FrameworkDisplayName}");
                 }
             }
         });
