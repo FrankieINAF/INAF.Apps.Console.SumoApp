@@ -132,6 +132,9 @@ namespace SumoApp.Helpers
                     
                     if (phase1Model.HistogramsDims.Height == 0)
                         phase1Model.HistogramsDims.Height = ImageDims.DefaultHeight;
+
+                    if (phase1Model.HistogramsDims.FontSize == 0)
+                        phase1Model.HistogramsDims.FontSize = ImageDims.DefaultFontSize;
                 }
 
                 /* Check and set defaults for ScatterPlotsDims if Width or Height is 0 */
@@ -142,6 +145,9 @@ namespace SumoApp.Helpers
                     
                     if (phase1Model.ScatterPlotsDims.Height == 0)
                         phase1Model.ScatterPlotsDims.Height = ImageDims.DefaultHeight;
+
+                    if (phase1Model.ScatterPlotsDims.FontSize == 0)
+                        phase1Model.ScatterPlotsDims.FontSize = ImageDims.DefaultFontSize;
                 }
 
                 /* Check and set defaults for MergedImagesDims if Width or Height is 0 */
@@ -152,6 +158,9 @@ namespace SumoApp.Helpers
                     
                     if (phase1Model.MergedImagesDims.Height == 0)
                         phase1Model.MergedImagesDims.Height = ImageDims.DefaultMergedImageHeight;
+
+                    if (phase1Model.MergedImagesDims.FontSize == 0)
+                        phase1Model.MergedImagesDims.FontSize = ImageDims.DefaultFontSize;
                 }
 
                 Phase1Validator phase1Validator = new Phase1Validator();
