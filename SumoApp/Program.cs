@@ -5,6 +5,7 @@ using INAF.Libraries.Net.Data.Readers.BinaryFiles.Header;
 using INAF.Libraries.Net.Data.Readers.Helpers;
 using INAF.Libraries.Net.Extensions;
 using INAF.Libraries.Net.Log;
+using INAF.Libraries.Net.Log.Models.Message;
 using INAF.Libraries.Net.Math.Clustering;
 using INAF.Libraries.Net.Sumo;
 using Microsoft.Extensions.Configuration;
@@ -45,47 +46,34 @@ public static partial class Program
         var logHelper = provider.GetRequiredService<LogHelper>();
 
         var appSettingsCheckHelper = provider.GetRequiredService<AppSettingsCheckHelper>();
-        if (!appSettingsCheckHelper.validateProcedure())
-            return;
-        else
+        (bool isOk, List<LogMessage> checkMessages) appSettingsCheckResult = appSettingsCheckHelper.validateProcedure();
+        if (appSettingsCheckResult.checkMessages.IsAny())
+            logHelper.writeMessages(appSettingsCheckHelper.CheckMessages);
+        if (!appSettingsCheckResult.isOk)
         {
-            if (appSettingsCheckHelper.CheckMessages.IsAny())
-            {
-                foreach (var error in appSettingsCheckHelper.CheckMessages)
-                {
-                    switch (error.LogMessageType)
-                    {
-                        case INAF.Libraries.Net.Log.Values.Enums.LogMessageType.Warning:
-                            logHelper.LogWarning(error.Message);
-                            break;
-                        case INAF.Libraries.Net.Log.Values.Enums.LogMessageType.Info:
-                            logHelper.LogInformation(error.Message);
-                            break;
-                    }
-                }
-            }
+            logHelper.LogInformation("Error(s) in settings file. Execution aborted.");
+            return;
         }
 
         if (appSettingsCheckHelper.RunParams == null)
         {
-            Console.WriteLine("Run parameters are null. Execution aborted.");
+            logHelper.LogInformation("Run parameters are null. Execution aborted.");
             return;
         }
 
         if (appSettingsCheckHelper.IOParamsModel == null)
         {
-            Console.WriteLine("Input parameters model is null. Execution aborted.");
+            logHelper.LogInformation("Input parameters model is null. Execution aborted.");
             return;
         }
 
         var workerInstance = provider.GetRequiredService<Worker>();
 
-        
         /* start tasks */
         List<Task<int>> tasks =
         [
             logHelper.startShowingLogMessagesAsync(checkResult.options.LogVerbosity),
-            workerInstance.doWorkAsync(appSettingsCheckHelper.RunParams, 
+            workerInstance.doWorkAsync(appSettingsCheckHelper.RunParams,
                                        appSettingsCheckHelper.IOParamsModel,
                                        checkResult.options.Phase,
                                        checkResult.options.ContinueWithPhase2)
@@ -96,7 +84,7 @@ public static partial class Program
 
         /* show error message id 'doWorkAsync' task failed */
         if (results[1] > 0)
-            Console.WriteLine("An error occurred while executing the app. Execution aborted.");
+            logHelper.LogInformation("An error occurred while executing the app. Execution aborted.");
     }
 
     static (bool isOk, Options? options) CheckArgs(string[] args)

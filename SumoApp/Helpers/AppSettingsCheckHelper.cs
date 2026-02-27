@@ -1,5 +1,6 @@
 ﻿using INAF.Libraries.Net.ConsoleAppsCommon.Models;
 using INAF.Libraries.Net.Extensions;
+using INAF.Libraries.Net.Log;
 using INAF.Libraries.Net.Log.Models.Message;
 using INAF.Libraries.Net.Log.Values;
 using INAF.Libraries.Net.ResourcesManager;
@@ -17,23 +18,22 @@ namespace SumoApp.Helpers
 
         public AppSettingsCheckHelper(IServiceProvider serviceProvider,
                                       IConfiguration configuration,
-                                      ILogger<AppSettingsCheckHelper> logger) : base(serviceProvider, configuration, logger)
+                                      LogHelper logHelper) : base(serviceProvider, configuration, logHelper)
         {
             textManager = new TextManager("INAF.Libraries.Net.ConsoleAppsCommon.Resources.Resources", assembly: typeof(INAF.Libraries.Net.ConsoleAppsCommon.Helpers.AppSettingsCheckHelper).Assembly);
             IOParamsModel = new INAF.Libraries.Net.Sumo.Models.IOParamsModel();
             CheckMessages = new List<LogMessage>();
         }
 
-        public List<LogMessage> CheckMessages {  get; private set; }
+        public List<LogMessage> CheckMessages { get; private set; }
 
         public new INAF.Libraries.Net.Sumo.Models.IOParamsModel IOParamsModel { get; private set; }
 
         public RunParams? RunParams { get; private set; }
 
-        public override bool validateProcedure()
+        public override (bool isOk, List<LogMessage> checkMessages) validateProcedure()
         {
             bool isOk = true;
-            List<LogMessage> checkMessages = new List<LogMessage>();
 
             /* 1) validate input settings */
             var inputFilesModel = new InputFilesModel();
@@ -41,19 +41,19 @@ namespace SumoApp.Helpers
 
             (bool inputIsOk, List<LogMessage> inputErrors) inputValidationResult = validateInputFilesSettings(inputFilesModel);
             if (!inputValidationResult.inputIsOk && inputValidationResult.inputErrors != null)
-                checkMessages.AddRange(inputValidationResult.inputErrors);
+                CheckMessages.AddRange(inputValidationResult.inputErrors);
 
             /* 2) validate output settings */
             (bool outputIsOk, List<LogMessage> outputErrors) outputValidationResult = validateOuputSettings();
             if (!outputValidationResult.outputIsOk)
-                checkMessages.AddRange(outputValidationResult.outputErrors);
+                CheckMessages.AddRange(outputValidationResult.outputErrors);
 
             /* 3) validate Sumo params */
             var sumoParamsSection = configuration.GetSection("AppSettings:SumoParams");
             if (!sumoParamsSection.Exists())
             {
                 isOk = false;
-                checkMessages.Add(LogMessage.ErrorMessage("Configuration section 'AppSettings:SumoParams' not found in appsettings.json"));
+                CheckMessages.Add(LogMessage.ErrorMessage("Configuration section 'AppSettings:SumoParams' not found in appsettings.json"));
             }
             else
             {
@@ -64,25 +64,18 @@ namespace SumoApp.Helpers
 
                     (bool sumoIsOk, List<LogMessage>? checkMessages) sumoValidationResult = validateSumoParams(sumoParams, inputFilesModel.FolderPath);
                     if (sumoValidationResult.checkMessages.IsAny())
-                        checkMessages.AddRange(sumoValidationResult.checkMessages!);
+                        CheckMessages.AddRange(sumoValidationResult.checkMessages!);
                 }
                 catch (InvalidOperationException ex)
                 {
                     isOk = false;
-                    checkMessages.Add(LogMessage.ErrorMessage($"Configuration binding error in SumoParams: {ex.Message}"));
+                    CheckMessages.Add(LogMessage.ErrorMessage($"Configuration binding error in SumoParams: {ex.Message}"));
                 }
             }
 
-            if (checkMessages.Any(x => x.LogMessageType == Enums.LogMessageType.Error))
-            {
-                isOk = false;
+            isOk = !CheckMessages.Any(x => x.LogMessageType == Enums.LogMessageType.Error);
 
-                writeErrors(checkMessages);
-            }
-            else
-                CheckMessages.AddRange(checkMessages);
-
-            return isOk;
+            return (isOk, CheckMessages);
         }
 
         private (bool isOk, List<LogMessage>? propertiesValidation) validateSumoParams(RunParams sumoParams, string inputFolderPath)
@@ -125,7 +118,7 @@ namespace SumoApp.Helpers
         private (bool isOk, List<LogMessage> exMsgs) tryValidatePhase1(Phase1Model? phase1Model)
         {
             bool isOk = true;
-            List<LogMessage> exMsgs = new List<LogMessage>(); 
+            List<LogMessage> exMsgs = new List<LogMessage>();
 
             if (phase1Model != null)
             {
@@ -134,7 +127,7 @@ namespace SumoApp.Helpers
                 {
                     if (phase1Model.HistogramsDims.Width == 0)
                         phase1Model.HistogramsDims.Width = ImageDims.DefaultWidth;
-                    
+
                     if (phase1Model.HistogramsDims.Height == 0)
                         phase1Model.HistogramsDims.Height = ImageDims.DefaultHeight;
 
@@ -147,7 +140,7 @@ namespace SumoApp.Helpers
                 {
                     if (phase1Model.ScatterPlotsDims.Width == 0)
                         phase1Model.ScatterPlotsDims.Width = ImageDims.DefaultWidth;
-                    
+
                     if (phase1Model.ScatterPlotsDims.Height == 0)
                         phase1Model.ScatterPlotsDims.Height = ImageDims.DefaultHeight;
 
@@ -160,7 +153,7 @@ namespace SumoApp.Helpers
                 {
                     if (phase1Model.MergedImagesDims.Width == 0)
                         phase1Model.MergedImagesDims.Width = ImageDims.DefaultMergedImageWidth;
-                    
+
                     if (phase1Model.MergedImagesDims.Height == 0)
                         phase1Model.MergedImagesDims.Height = ImageDims.DefaultMergedImageHeight;
 
@@ -231,6 +224,8 @@ namespace SumoApp.Helpers
             bool isOk = true;
             List<LogMessage> checkMessages = new List<LogMessage>();
 
+            TextManager phase2TextManager = new TextManager("INAF.Libraries.Net.Sumo.Resources.Resources", assembly: typeof(INAF.Libraries.Net.Sumo.Models.IOParamsModel).Assembly);
+
             var context = new ValidationContext(mainInputFilesModel);
 
             ICollection<ValidationResult> propertiesValidation = new List<ValidationResult>();
@@ -241,7 +236,7 @@ namespace SumoApp.Helpers
             {
                 /* check wheter dat file exists or not */
                 if (string.IsNullOrEmpty(mainInputFilesModel.DatFilename))
-                    checkMessages.Add(LogMessage.WarningMessage(textManager!.getText("DataFileEmptyWarningMessage")));
+                    checkMessages.Add(LogMessage.WarningMessage(phase2TextManager!.getText("DataFileEmptyWarningMessage")));
                 else
                 {
                     string datFilepath = Path.Combine(inputFolderPath, mainInputFilesModel.DatFilename);

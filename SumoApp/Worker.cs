@@ -58,7 +58,10 @@ namespace INAF.Apps.Console.SumoApp
                         logHelper.add("Something went wrong with Phase1: it is null.");
                         return INAF.Libraries.Net.Data.Readers.Values.Constants.ERROR_CODE;
                     }
-                    return await executePhase1Async(runParams.Phase1, ioParamsModel, continueWithPhase2, runParams.Phase2);
+                    return await executePhase1Async(runParams.Phase1, 
+                                                    ioParamsModel, 
+                                                    continueWithPhase2, 
+                                                    runParams.Phase2);
 
                 case 2:
                     if (runParams.Phase2 == null)
@@ -79,7 +82,10 @@ namespace INAF.Apps.Console.SumoApp
                     var phase2Manager = serviceProvider.GetRequiredService<Phase2Manager>();
                     bool loadingDatFilesRequired = true; // true when phase 2 is executed alone
                     bool loadingJsonFilesRequired = true;
-                    return executePhase2(runParams.Phase2, ioParamsModel, ioParamsModel.OutputFilesModel!.Path, loadingDatFilesRequired, loadingJsonFilesRequired);
+                    return await executePhase2Async(runParams.Phase2, 
+                                                    ioParamsModel,
+                                                    loadingDatFilesRequired, 
+                                                    loadingJsonFilesRequired);
 
                 default:
                     logHelper.add("Something went wrong with selected phase: value not allowed.");
@@ -135,14 +141,13 @@ namespace INAF.Apps.Console.SumoApp
             }
 
             /* execute phase 2 */
-            return executePhase2(phase2Model, ioParamsModel, ioParamsModel.OutputFilesModel!.Path);
+            return await executePhase2Async(phase2Model, ioParamsModel);
         }
 
-        public int executePhase2(Phase2Model phase2Model,
-                                 INAF.Libraries.Net.Sumo.Models.IOParamsModel ioParamsModel,
-                                 string outputPath,
-                                 bool loadingDatFilesRequired = false,
-                                 bool loadingJsonFilesRequired = false)
+        public async Task<int> executePhase2Async(Phase2Model phase2Model,
+                                                  INAF.Libraries.Net.Sumo.Models.IOParamsModel ioParamsModel,
+                                                  bool loadingDatFilesRequired = false,
+                                                  bool loadingJsonFilesRequired = false)
         {
             /* create folder for saving results from phase 2 */
             string outputPathPhase2 = Path.Combine(ioParamsModel.OutputFilesModel!.Path, "phase2");
@@ -152,7 +157,11 @@ namespace INAF.Apps.Console.SumoApp
 
             /* execute phase 2 */
             var phase2Manager = serviceProvider.GetRequiredService<Phase2Manager>();
-            int executionCode = phase2Manager.execute(phase2Model, outputPath, outputPathPhase2, loadingDatFilesRequired, loadingJsonFilesRequired);
+            int executionCode = await phase2Manager.executeAsync(phase2Model,
+                                                                 ioParamsModel, 
+                                                                 outputPathPhase2, 
+                                                                 loadingDatFilesRequired, 
+                                                                 loadingJsonFilesRequired);
 
             logHelper.setCompleted();
 
