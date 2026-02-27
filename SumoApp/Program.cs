@@ -3,6 +3,7 @@ using INAF.Apps.Console.SumoApp;
 using INAF.Libraries.Net.Data.Readers.BinaryFiles;
 using INAF.Libraries.Net.Data.Readers.BinaryFiles.Header;
 using INAF.Libraries.Net.Data.Readers.Helpers;
+using INAF.Libraries.Net.Extensions;
 using INAF.Libraries.Net.Log;
 using INAF.Libraries.Net.Math.Clustering;
 using INAF.Libraries.Net.Sumo;
@@ -41,9 +42,29 @@ public static partial class Program
         using IServiceScope serviceScope = host.Services.CreateScope();
         IServiceProvider provider = serviceScope.ServiceProvider;
 
+        var logHelper = provider.GetRequiredService<LogHelper>();
+
         var appSettingsCheckHelper = provider.GetRequiredService<AppSettingsCheckHelper>();
         if (!appSettingsCheckHelper.validateProcedure())
             return;
+        else
+        {
+            if (appSettingsCheckHelper.CheckMessages.IsAny())
+            {
+                foreach (var error in appSettingsCheckHelper.CheckMessages)
+                {
+                    switch (error.LogMessageType)
+                    {
+                        case INAF.Libraries.Net.Log.Values.Enums.LogMessageType.Warning:
+                            logHelper.LogWarning(error.Message);
+                            break;
+                        case INAF.Libraries.Net.Log.Values.Enums.LogMessageType.Info:
+                            logHelper.LogInformation(error.Message);
+                            break;
+                    }
+                }
+            }
+        }
 
         if (appSettingsCheckHelper.RunParams == null)
         {
@@ -59,7 +80,7 @@ public static partial class Program
 
         var workerInstance = provider.GetRequiredService<Worker>();
 
-        var logHelper = provider.GetRequiredService<LogHelper>();
+        
         /* start tasks */
         List<Task<int>> tasks =
         [

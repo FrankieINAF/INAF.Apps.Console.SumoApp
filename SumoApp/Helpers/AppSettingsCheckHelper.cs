@@ -1,11 +1,13 @@
 ﻿using INAF.Libraries.Net.ConsoleAppsCommon.Models;
+using INAF.Libraries.Net.Extensions;
+using INAF.Libraries.Net.Log.Models.Message;
+using INAF.Libraries.Net.Log.Values;
 using INAF.Libraries.Net.ResourcesManager;
 using INAF.Libraries.Net.Sumo.RunParams;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using System.ComponentModel.DataAnnotations;
 using System.Diagnostics.CodeAnalysis;
-using System.Reflection.Metadata;
 
 namespace SumoApp.Helpers
 {
@@ -17,22 +19,41 @@ namespace SumoApp.Helpers
                                       IConfiguration configuration,
                                       ILogger<AppSettingsCheckHelper> logger) : base(serviceProvider, configuration, logger)
         {
-            textManager = new TextManager("SumoApp.Properties.Resources", assembly: typeof(AppSettingsCheckHelper).Assembly);
+            textManager = new TextManager("INAF.Libraries.Net.ConsoleAppsCommon.Resources.Resources", assembly: typeof(INAF.Libraries.Net.ConsoleAppsCommon.Helpers.AppSettingsCheckHelper).Assembly);
+            IOParamsModel = new INAF.Libraries.Net.Sumo.Models.IOParamsModel();
+            CheckMessages = new List<LogMessage>();
         }
+
+        public List<LogMessage> CheckMessages {  get; private set; }
+
+        public new INAF.Libraries.Net.Sumo.Models.IOParamsModel IOParamsModel { get; private set; }
 
         public RunParams? RunParams { get; private set; }
 
         public override bool validateProcedure()
         {
             bool isOk = true;
-            List<string> errors = new List<string>();
+            List<LogMessage> checkMessages = new List<LogMessage>();
 
-            /* 1) validate Sumo params */
+            /* 1) validate input settings */
+            var inputFilesModel = new InputFilesModel();
+            configuration.Bind("AppSettings:Input", inputFilesModel);
+
+            (bool inputIsOk, List<LogMessage> inputErrors) inputValidationResult = validateInputFilesSettings(inputFilesModel);
+            if (!inputValidationResult.inputIsOk && inputValidationResult.inputErrors != null)
+                checkMessages.AddRange(inputValidationResult.inputErrors);
+
+            /* 2) validate output settings */
+            (bool outputIsOk, List<LogMessage> outputErrors) outputValidationResult = validateOuputSettings();
+            if (!outputValidationResult.outputIsOk)
+                checkMessages.AddRange(outputValidationResult.outputErrors);
+
+            /* 3) validate Sumo params */
             var sumoParamsSection = configuration.GetSection("AppSettings:SumoParams");
             if (!sumoParamsSection.Exists())
             {
                 isOk = false;
-                errors.Add("Configuration section 'AppSettings:SumoParams' not found in appsettings.json");
+                checkMessages.Add(LogMessage.ErrorMessage("Configuration section 'AppSettings:SumoParams' not found in appsettings.json"));
             }
             else
             {
@@ -41,45 +62,33 @@ namespace SumoApp.Helpers
                 {
                     sumoParamsSection.Bind(sumoParams);
 
-                    (bool sumoIsOk, List<string>? sumoErrors) sumoValidationResult = validateSumoParams(sumoParams);
-                    if (!sumoValidationResult.sumoIsOk && sumoValidationResult.sumoErrors != null)
-                        errors.AddRange(sumoValidationResult.sumoErrors);
+                    (bool sumoIsOk, List<LogMessage>? checkMessages) sumoValidationResult = validateSumoParams(sumoParams, inputFilesModel.FolderPath);
+                    if (sumoValidationResult.checkMessages.IsAny())
+                        checkMessages.AddRange(sumoValidationResult.checkMessages!);
                 }
                 catch (InvalidOperationException ex)
                 {
                     isOk = false;
-                    errors.Add($"Configuration binding error in SumoParams: {ex.Message}");
+                    checkMessages.Add(LogMessage.ErrorMessage($"Configuration binding error in SumoParams: {ex.Message}"));
                 }
             }
 
-            /* 2) validate input settings */
-            var inputFilesModel = new InputFilesModel();
-            configuration.Bind("AppSettings:Input", inputFilesModel);
-
-            (bool inputIsOk, List<string> inputErrors) inputValidationResult = validateInputSettings(inputFilesModel);
-            if (!inputValidationResult.inputIsOk && inputValidationResult.inputErrors != null)
-                errors.AddRange(inputValidationResult.inputErrors);
-
-            /* 3) validate output settings */
-            (bool outputIsOk, List<string> outputErrors) outputValidationResult = validateOuputSettings();
-            if (!outputValidationResult.outputIsOk)
-                errors.AddRange(outputValidationResult.outputErrors);
-
-            if (errors.Count > 0)
+            if (checkMessages.Any(x => x.LogMessageType == Enums.LogMessageType.Error))
             {
                 isOk = false;
 
-                foreach (var error in errors)
-                    logger.LogError(error);
+                writeErrors(checkMessages);
             }
+            else
+                CheckMessages.AddRange(checkMessages);
 
             return isOk;
         }
 
-        private (bool isOk, List<string>? propertiesValidation) validateSumoParams(RunParams sumoParams)
+        private (bool isOk, List<LogMessage>? propertiesValidation) validateSumoParams(RunParams sumoParams, string inputFolderPath)
         {
             bool isOk = true;
-            List<string>? exMsgs = new List<string>();
+            List<LogMessage>? checkMessages = new List<LogMessage>();
 
             // Create an instance of RunParamsValidator
             RunParamsValidator validator = new RunParamsValidator();
@@ -90,37 +99,33 @@ namespace SumoApp.Helpers
             {
                 RunParams = sumoParams;
 
-                (bool isOk, List<string> exMsgs) phase1Result = tryValidatePhase1(sumoParams.Phase1);
+                (bool isOk, List<LogMessage> checkMessages) phase1Result = tryValidatePhase1(sumoParams.Phase1);
                 if (!phase1Result.isOk)
-                {
                     isOk = false;
-                    exMsgs.AddRange(phase1Result.exMsgs);
-                }
+                checkMessages.AddRange(phase1Result.checkMessages);
 
-                (bool isOk, List<string> exMsgs) phase2Result = tryValidatePhase2(sumoParams.Phase2);
+                (bool isOk, List<LogMessage> checkMessages) phase2Result = tryValidatePhase2(sumoParams.Phase2, inputFolderPath);
                 if (!phase2Result.isOk)
-                {
                     isOk = false;
-                    exMsgs.AddRange(phase2Result.exMsgs);
-                }
+                checkMessages.AddRange(phase2Result.checkMessages);
             }
             else
             {
                 isOk = false;
-                exMsgs = new List<string>();
+                checkMessages = new List<LogMessage>();
                 foreach (var failure in results.Errors)
                 {
-                    exMsgs.Add($"Property {failure.PropertyName} failed validation. Error was: {failure.ErrorMessage}");
+                    checkMessages.Add(LogMessage.ErrorMessage($"Property {failure.PropertyName} failed validation. Error was: {failure.ErrorMessage}"));
                 }
             }
 
-            return (isOk, exMsgs);
+            return (isOk, checkMessages);
         }
 
-        private (bool isOk, List<string> exMsgs) tryValidatePhase1(Phase1Model? phase1Model)
+        private (bool isOk, List<LogMessage> exMsgs) tryValidatePhase1(Phase1Model? phase1Model)
         {
             bool isOk = true;
-            List<string> exMsgs = new List<string>(); 
+            List<LogMessage> exMsgs = new List<LogMessage>(); 
 
             if (phase1Model != null)
             {
@@ -170,23 +175,24 @@ namespace SumoApp.Helpers
                     isOk = false;
                     foreach (var failure in phase1Results.Errors)
                     {
-                        exMsgs.Add($"Phase1 - Property {failure.PropertyName} failed validation. Error was: {failure.ErrorMessage}");
+                        exMsgs.Add(LogMessage.ErrorMessage($"Phase1 - Property {failure.PropertyName} failed validation. Error was: {failure.ErrorMessage}"));
                     }
                 }
             }
             else
             {
                 isOk = false;
-                exMsgs.Add($"Phase1 item not found in SumoParams");
+                exMsgs.Add(LogMessage.ErrorMessage("Phase1 item not found in SumoParams"));
             }
 
             return (isOk, exMsgs);
         }
 
-        private (bool isOk, List<string> exMsgs) tryValidatePhase2(Phase2Model? phase2Model)
+        private (bool isOk, List<LogMessage> exMsgs) tryValidatePhase2(Phase2Model? phase2Model,
+                                                                       string inputFolderPath)
         {
             bool isOk = true;
-            List<string> exMsgs = new List<string>();
+            List<LogMessage> checkMessages = new List<LogMessage>();
 
             if (phase2Model != null)
             {
@@ -197,40 +203,98 @@ namespace SumoApp.Helpers
                     isOk = false;
                     foreach (var failure in phase2Results.Errors)
                     {
-                        exMsgs.Add($"Phase2 - Property {failure.PropertyName} failed validation. Error was: {failure.ErrorMessage}");
+                        checkMessages.Add(LogMessage.ErrorMessage($"Phase2 - Property {failure.PropertyName} failed validation. Error was: {failure.ErrorMessage}"));
                     }
                 }
+
+                /* 2) validate input settings */
+                var mainInputFilesModel = new MainInputFilesModel();
+                configuration.Bind("AppSettings:SumoParams:Phase2:Input", mainInputFilesModel);
+
+                (bool inputIsOk, List<LogMessage> checkMessages) inputValidationResult = validateMainInputFilesSettings(mainInputFilesModel, inputFolderPath);
+                if (inputValidationResult.checkMessages.IsAny())
+                    checkMessages.AddRange(inputValidationResult.checkMessages);
             }
             else
             {
                 isOk = false;
-                exMsgs.Add($"Phase2 item not found in SumoParams");
+                checkMessages.Add(LogMessage.ErrorMessage("Phase2 item not found in SumoParams"));
             }
 
-            return (isOk, exMsgs);
+            return (isOk, checkMessages);
         }
 
         [RequiresUnreferencedCode("Calls System.ComponentModel.DataAnnotations.ValidationContext.ValidationContext(Object)")]
-        public override (bool isOk, List<string> errors) validateInputSettings(InputFilesModel inputFilesModel)
+        public override (bool isOk, List<LogMessage> errors) validateMainInputFilesSettings(MainInputFilesModel mainInputFilesModel,
+                                                                                            string inputFolderPath)
         {
             bool isOk = true;
-            List<string> errors = new List<string>();
+            List<LogMessage> checkMessages = new List<LogMessage>();
+
+            var context = new ValidationContext(mainInputFilesModel);
+
+            ICollection<ValidationResult> propertiesValidation = new List<ValidationResult>();
+            isOk = Validator.TryValidateObject(mainInputFilesModel, context, propertiesValidation, validateAllProperties: true);
+            if (!isOk)
+                checkMessages.AddRange(propertiesValidation.Select(x => LogMessage.ErrorMessage(x.ErrorMessage!)));
+            else
+            {
+                /* check wheter dat file exists or not */
+                if (string.IsNullOrEmpty(mainInputFilesModel.DatFilename))
+                    checkMessages.Add(LogMessage.WarningMessage(textManager!.getText("DataFileEmptyWarningMessage")));
+                else
+                {
+                    string datFilepath = Path.Combine(inputFolderPath, mainInputFilesModel.DatFilename);
+                    if (!File.Exists(datFilepath))
+                    {
+                        isOk = false;
+                        if (textManager != null)
+                            checkMessages.Add(LogMessage.ErrorMessage(textManager!.getText("DataFileNotExistantErrorMessage").Replace("r_v", datFilepath)));
+                    }
+                }
+            }
+
+            if (isOk)
+                IOParamsModel.MainInputFilesModel = mainInputFilesModel;
+
+            return (isOk, checkMessages);
+        }
+
+        [RequiresUnreferencedCode("Calls System.ComponentModel.DataAnnotations.ValidationContext.ValidationContext(Object)")]
+        public override (bool isOk, List<LogMessage> errors) validateInputFilesSettings(InputFilesModel inputFilesModel)
+        {
+            bool isOk = true;
+            List<LogMessage> checkMessages = new List<LogMessage>();
 
             var context = new ValidationContext(inputFilesModel);
 
             ICollection<ValidationResult> propertiesValidation = new List<ValidationResult>();
             isOk = Validator.TryValidateObject(inputFilesModel, context, propertiesValidation, validateAllProperties: true);
             if (!isOk)
-                errors.AddRange(propertiesValidation.Select(x => x.ErrorMessage));
+                checkMessages.AddRange(propertiesValidation.Select(x => LogMessage.ErrorMessage(x.ErrorMessage!)));
             else
             {
-                /* check wheter data file exists or not */
-                string dataFilepath = Path.Combine(inputFilesModel.FolderPath, inputFilesModel.DataFilename);
-                if (!File.Exists(dataFilepath))
+                /* check wheter header file exists or not */
+                string headerFilepath = Path.Combine(inputFilesModel.FolderPath, inputFilesModel.HeaderFilename);
+                if (!File.Exists(headerFilepath))
                 {
                     isOk = false;
                     if (textManager != null)
-                        errors.Add(textManager!.getText("InputTableFileNotExistantErrorMessage").Replace("r_v", dataFilepath));
+                        checkMessages.Add(LogMessage.ErrorMessage(textManager!.getText("HeaderFileNotExistantErrorMessage").Replace("r_v", headerFilepath)));
+                }
+
+                /* check wheter dat file exists or not */
+                if (string.IsNullOrEmpty(inputFilesModel.DatFilename))
+                    checkMessages.Add(LogMessage.WarningMessage(textManager!.getText("DataFileEmptyWarningMessage")));
+                else
+                {
+                    string datFilepath = Path.Combine(inputFilesModel.FolderPath, inputFilesModel.DatFilename);
+                    if (!File.Exists(datFilepath))
+                    {
+                        isOk = false;
+                        if (textManager != null)
+                            checkMessages.Add(LogMessage.ErrorMessage(textManager!.getText("DataFileNotExistantErrorMessage").Replace("r_v", datFilepath)));
+                    }
                 }
 
                 /* check wheter errors file exists or not (when provided) */
@@ -239,20 +303,20 @@ namespace SumoApp.Helpers
                 {
                     isOk = false;
                     if (textManager != null)
-                        errors.Add(textManager!.getText("InputErrorsFileNotExistantErrorMessage").Replace("r_v", errorsFilepath));
+                        checkMessages.Add(LogMessage.ErrorMessage(textManager!.getText("InputErrorsFileNotExistantErrorMessage").Replace("r_v", errorsFilepath)));
                 }
             }
 
             if (isOk)
                 IOParamsModel.InputFilesModel = inputFilesModel;
 
-            return (isOk, errors);
+            return (isOk, checkMessages);
         }
 
-        public override (bool isOk, List<string> errors) validateOuputSettings()
+        public override (bool isOk, List<LogMessage> errors) validateOuputSettings()
         {
             bool isOk = true;
-            List<string> errors = new List<string>();
+            List<LogMessage> errors = new List<LogMessage>();
 
             var outputFilesModel = new OutputFilesModel();
             configuration.Bind("AppSettings:Output", outputFilesModel);
@@ -262,14 +326,14 @@ namespace SumoApp.Helpers
             ICollection<ValidationResult> propertiesValidation = new List<ValidationResult>();
             isOk = Validator.TryValidateObject(outputFilesModel, context, propertiesValidation, validateAllProperties: true);
             if (!isOk)
-                errors.AddRange(propertiesValidation.Select(x => x.ErrorMessage));
+                errors.AddRange(propertiesValidation.Select(x => LogMessage.ErrorMessage(x.ErrorMessage!)));
             else
             {
                 if (!Directory.Exists(outputFilesModel.Path))
                 {
                     isOk = false;
                     if (textManager != null)
-                        errors.Add(textManager!.getText("OutputPathNotExistantErrorMessage"));
+                        errors.Add(LogMessage.ErrorMessage(textManager!.getText("OutputPathNotExistantErrorMessage")));
                 }
             }
 

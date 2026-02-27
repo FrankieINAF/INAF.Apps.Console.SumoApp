@@ -2,14 +2,12 @@
 using INAF.Libraries.Net.Data.Qubes;
 using INAF.Libraries.Net.Data.Qubes.Header;
 using INAF.Libraries.Net.Data.Readers.Helpers;
-using INAF.Libraries.Net.Data.Results;
 using INAF.Libraries.Net.Extensions;
 using INAF.Libraries.Net.Log;
 using INAF.Libraries.Net.Sumo;
 using INAF.Libraries.Net.Sumo.Models;
 using INAF.Libraries.Net.Sumo.RunParams;
 using Microsoft.Extensions.DependencyInjection;
-using System.IO;
 using static INAF.Libraries.Net.Log.Values.Enums;
 
 namespace INAF.Apps.Console.SumoApp
@@ -30,7 +28,7 @@ namespace INAF.Apps.Console.SumoApp
         }
 
         public async Task<int> doWorkAsync(RunParams runParams,
-                                           IOParamsModel ioParamsModel,
+                                           INAF.Libraries.Net.Sumo.Models.IOParamsModel ioParamsModel,
                                            int phase,
                                            bool continueWithPhase2)
         {
@@ -91,7 +89,7 @@ namespace INAF.Apps.Console.SumoApp
         }
 
         private async Task<int> executePhase1Async(Phase1Model phase1Model,
-                                                   IOParamsModel ioParamsModel,
+                                                   INAF.Libraries.Net.Sumo.Models.IOParamsModel ioParamsModel,
                                                    bool continueWithPhase2,
                                                    Phase2Model? phase2Model = null)
         {
@@ -141,7 +139,7 @@ namespace INAF.Apps.Console.SumoApp
         }
 
         public int executePhase2(Phase2Model phase2Model,
-                                 IOParamsModel ioParamsModel,
+                                 INAF.Libraries.Net.Sumo.Models.IOParamsModel ioParamsModel,
                                  string outputPath,
                                  bool loadingDatFilesRequired = false,
                                  bool loadingJsonFilesRequired = false)
@@ -161,29 +159,29 @@ namespace INAF.Apps.Console.SumoApp
             return executionCode;
         }
 
-        private async Task<int> readQubeAsync(IOParamsModel ioParamsModel)
+        private async Task<int> readQubeAsync(INAF.Libraries.Net.Sumo.Models.IOParamsModel ioParamsModel)
         {
             var readersHelper = serviceProvider.GetRequiredService<ReadersHelper>();
-            string dataFilepath = Path.Combine(ioParamsModel.InputFilesModel!.FolderPath, ioParamsModel.InputFilesModel.DataFilename);
-            Qube? qube = await readersHelper.readEnviFileProcedureAsync(dataFilepath,
+            string headerFilepath = Path.Combine(ioParamsModel.InputFilesModel!.FolderPath, ioParamsModel.InputFilesModel.HeaderFilename);
+            Qube? qube = await readersHelper.readEnviFileProcedureAsync(headerFilepath,
                                                                         variablesToBeUsed: null,
                                                                         useGuessDatFilepath: true);
             if (qube == null)
             {
-                logHelper.add($"Qube is null, something went wrong with reading file: {dataFilepath}", LogMessageType.Error, LogVerbosity.None);
+                logHelper.add($"Qube is null, something went wrong with reading file: {headerFilepath}", LogMessageType.Error, LogVerbosity.None);
                 return INAF.Libraries.Net.Data.Readers.Values.Constants.ERROR_CODE;
             }
 
             var enviHeader = qube.Header as EnviHeader;
             if (enviHeader == null)
             {
-                logHelper.add($"ENVI header is null, something went wrong with reading header from qube: {dataFilepath}", LogMessageType.Error, LogVerbosity.None);
+                logHelper.add($"ENVI header is null, something went wrong with reading header from qube: {headerFilepath}", LogMessageType.Error, LogVerbosity.None);
                 return INAF.Libraries.Net.Data.Readers.Values.Constants.ERROR_CODE;
             }
 
             if (!enviHeader.BandNames.IsAny())
             {
-                logHelper.add($"ENVI header does not contain band names, something went wrong with reading header from qube: {dataFilepath}", LogMessageType.Error, LogVerbosity.None);
+                logHelper.add($"ENVI header does not contain band names, something went wrong with reading header from qube: {headerFilepath}", LogMessageType.Error, LogVerbosity.None);
                 return INAF.Libraries.Net.Data.Readers.Values.Constants.ERROR_CODE;
             }
 
@@ -194,7 +192,7 @@ namespace INAF.Apps.Console.SumoApp
                 var bandAs2DArray = qube.getBandAs2DArray<float>(i);
                 if (bandAs2DArray == null || bandAs2DArray.Values == null)
                 {
-                    logHelper.add($"Band {i} is null, something went wrong with reading data from qube: {dataFilepath}", LogMessageType.Error, LogVerbosity.None);
+                    logHelper.add($"Band {i} is null, something went wrong with reading data from qube: {headerFilepath}", LogMessageType.Error, LogVerbosity.None);
                     return INAF.Libraries.Net.Data.Readers.Values.Constants.ERROR_CODE;
                 }
 
