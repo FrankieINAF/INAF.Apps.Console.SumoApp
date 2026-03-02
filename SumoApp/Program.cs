@@ -8,6 +8,7 @@ using INAF.Libraries.Net.Log;
 using INAF.Libraries.Net.Log.Models.Message;
 using INAF.Libraries.Net.Math.Clustering;
 using INAF.Libraries.Net.Sumo;
+using INAF.Libraries.Net.Sumo.Helpers;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -174,6 +175,7 @@ public static partial class Program
                 .AddTransient<Phase1Manager>()
                 .AddTransient<Phase2Manager>()
                 .AddTransient<ReadersHelper>()
+                .AddTransient<ScottPlotHelper>()
                 .AddLogging((configure) =>
                 {
                     configure.ClearProviders();

@@ -205,7 +205,7 @@ namespace INAF.Apps.Console.SumoApp
                     return INAF.Libraries.Net.Data.Readers.Values.Constants.ERROR_CODE;
                 }
 
-                string histogramName = (enviHeader.BandNames.IsAny() ? enviHeader.BandNames![i - 1] : $"test{i - 1}");
+                string histogramName = (enviHeader.BandNames.IsAny() ? enviHeader.BandNames![i - 1] : $"test{i - 1}").Replace(" ", "_");
                 parametersInfo.Add(new ParameterInfoModel(i, histogramName, bandAs2DArray.Values));
             }
 

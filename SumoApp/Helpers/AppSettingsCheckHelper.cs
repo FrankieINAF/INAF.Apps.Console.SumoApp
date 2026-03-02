@@ -1,4 +1,5 @@
 ﻿using INAF.Libraries.Net.ConsoleAppsCommon.Models;
+using INAF.Libraries.Net.Data.Readers.Helpers;
 using INAF.Libraries.Net.Extensions;
 using INAF.Libraries.Net.Log;
 using INAF.Libraries.Net.Log.Models.Message;
@@ -6,6 +7,7 @@ using INAF.Libraries.Net.Log.Values;
 using INAF.Libraries.Net.ResourcesManager;
 using INAF.Libraries.Net.Sumo.RunParams;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using System.ComponentModel.DataAnnotations;
 using System.Diagnostics.CodeAnalysis;
@@ -53,7 +55,7 @@ namespace SumoApp.Helpers
             if (!sumoParamsSection.Exists())
             {
                 isOk = false;
-                CheckMessages.Add(LogMessage.ErrorMessage("Configuration section 'AppSettings:SumoParams' not found in appsettings.json"));
+                CheckMessages.Add(LogMessage.ErrorMessage("Configuration section 'AppSettings:SumoParams' not found in json settings file"));
             }
             else
             {
@@ -201,12 +203,17 @@ namespace SumoApp.Helpers
                 }
 
                 /* 2) validate input settings */
-                var mainInputFilesModel = new MainInputFilesModel();
-                configuration.Bind("AppSettings:SumoParams:Phase2:Input", mainInputFilesModel);
-
-                (bool inputIsOk, List<LogMessage> checkMessages) inputValidationResult = validateMainInputFilesSettings(mainInputFilesModel, inputFolderPath);
-                if (inputValidationResult.checkMessages.IsAny())
-                    checkMessages.AddRange(inputValidationResult.checkMessages);
+                if (phase2Model.Input == null)
+                {
+                    isOk = false;
+                    checkMessages.Add(LogMessage.ErrorMessage("Input item not found in Phase2 section of SumoParams"));
+                }
+                else
+                {
+                    (bool inputIsOk, List<LogMessage> checkMessages) inputValidationResult = validateMainInputFilesSettings(phase2Model.Input, inputFolderPath);
+                    if (inputValidationResult.checkMessages.IsAny())
+                        checkMessages.AddRange(inputValidationResult.checkMessages);
+                }
             }
             else
             {
@@ -234,19 +241,25 @@ namespace SumoApp.Helpers
                 checkMessages.AddRange(propertiesValidation.Select(x => LogMessage.ErrorMessage(x.ErrorMessage!)));
             else
             {
+                string datFilepath = string.Empty;
                 /* check wheter dat file exists or not */
                 if (string.IsNullOrEmpty(mainInputFilesModel.DatFilename))
-                    checkMessages.Add(LogMessage.WarningMessage(phase2TextManager!.getText("DataFileEmptyWarningMessage")));
-                else
                 {
-                    string datFilepath = Path.Combine(inputFolderPath, mainInputFilesModel.DatFilename);
-                    if (!File.Exists(datFilepath))
-                    {
-                        isOk = false;
-                        if (textManager != null)
-                            checkMessages.Add(LogMessage.ErrorMessage(textManager!.getText("DataFileNotExistantErrorMessage").Replace("r_v", datFilepath)));
-                    }
+                    checkMessages.Add(LogMessage.WarningMessage(phase2TextManager!.getText("DataFileEmptyWarningMessage")));
+                    var readersHelper = serviceProvider.GetRequiredService<ReadersHelper>();
+                    var headerFilepath = Path.Combine(inputFolderPath, mainInputFilesModel.HeaderFilename);
+                    datFilepath = readersHelper.tryGuessDataFilepath(headerFilepath);
                 }
+                else
+                    datFilepath = Path.Combine(inputFolderPath, mainInputFilesModel.DatFilename);
+
+                if (!File.Exists(datFilepath))
+                {
+                    isOk = false;
+                    if (textManager != null)
+                        checkMessages.Add(LogMessage.ErrorMessage(textManager!.getText("DataFileNotExistantErrorMessage").Replace("r_v", datFilepath)));
+                }
+
             }
 
             if (isOk)
