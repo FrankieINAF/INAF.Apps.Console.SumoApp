@@ -175,7 +175,6 @@ public static partial class Program
                 .AddTransient<Phase1Manager>()
                 .AddTransient<Phase2Manager>()
                 .AddTransient<ReadersHelper>()
-                .AddTransient<ScottPlotHelper>()
                 .AddLogging((configure) =>
                 {
                     configure.ClearProviders();
