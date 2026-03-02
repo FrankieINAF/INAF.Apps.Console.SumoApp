@@ -136,6 +136,16 @@ namespace SumoApp.Helpers
                     if (phase1Model.HistogramsDims.FontSize == 0)
                         phase1Model.HistogramsDims.FontSize = ImageDims.DefaultFontSize;
                 }
+                else
+                {
+                    var histogramsDims = new ImageDims
+                    {
+                        Width = ImageDims.DefaultWidth,
+                        Height = ImageDims.DefaultHeight,
+                        FontSize = ImageDims.DefaultFontSize
+                    };
+                    phase1Model.HistogramsDims = histogramsDims;
+                }
 
                 /* Check and set defaults for ScatterPlotsDims if Width or Height is 0 */
                 if (phase1Model.ScatterPlotsDims != null)
@@ -149,6 +159,16 @@ namespace SumoApp.Helpers
                     if (phase1Model.ScatterPlotsDims.FontSize == 0)
                         phase1Model.ScatterPlotsDims.FontSize = ImageDims.DefaultFontSize;
                 }
+                else
+                {
+                    var scatterPlotsDims = new ImageDims
+                    {
+                        Width = ImageDims.DefaultWidth,
+                        Height = ImageDims.DefaultHeight,
+                        FontSize = ImageDims.DefaultFontSize
+                    };
+                    phase1Model.ScatterPlotsDims = scatterPlotsDims;
+                }
 
                 /* Check and set defaults for MergedImagesDims if Width or Height is 0 */
                 if (phase1Model.MergedImagesDims != null)
@@ -161,6 +181,16 @@ namespace SumoApp.Helpers
 
                     if (phase1Model.MergedImagesDims.FontSize == 0)
                         phase1Model.MergedImagesDims.FontSize = ImageDims.DefaultFontSize;
+                }
+                else
+                {
+                    var mergedImagesDims = new ImageDims
+                    {
+                        Width = ImageDims.DefaultMergedImageWidth,
+                        Height = ImageDims.DefaultMergedImageHeight,
+                        FontSize = ImageDims.DefaultFontSize
+                    };
+                    phase1Model.MergedImagesDims = mergedImagesDims;
                 }
 
                 Phase1Validator phase1Validator = new Phase1Validator();
@@ -191,6 +221,29 @@ namespace SumoApp.Helpers
 
             if (phase2Model != null)
             {
+                /* Check and set defaults for HistogramsDims if Width or Height is 0 */
+                if (phase2Model.AverageProfilesImagesDims != null)
+                {
+                    if (phase2Model.AverageProfilesImagesDims.Width == 0)
+                        phase2Model.AverageProfilesImagesDims.Width = ImageDims.DefaultWidth;
+
+                    if (phase2Model.AverageProfilesImagesDims.Height == 0)
+                        phase2Model.AverageProfilesImagesDims.Height = ImageDims.DefaultHeight;
+
+                    if (phase2Model.AverageProfilesImagesDims.FontSize == 0)
+                        phase2Model.AverageProfilesImagesDims.FontSize = ImageDims.DefaultFontSize;
+                }
+                else
+                {
+                    var averageProfilesImagesDims = new ImageDims
+                    {
+                        Width = ImageDims.DefaultWidth,
+                        Height = ImageDims.DefaultHeight,
+                        FontSize = ImageDims.DefaultFontSize
+                    };
+                    phase2Model.AverageProfilesImagesDims = averageProfilesImagesDims;
+                }
+
                 Phase2Validator phase2Validator = new Phase2Validator();
                 FluentValidation.Results.ValidationResult phase2Results = phase2Validator.Validate(phase2Model);
                 if (!phase2Results.IsValid)
