@@ -1,7 +1,7 @@
 ﻿
 Microsoft Visual Studio Solution File, Format Version 12.00
 # Visual Studio Version 18
-VisualStudioVersion = 18.3.11520.95 d18.3
+VisualStudioVersion = 18.3.11520.95
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SumoApp", "SumoApp\SumoApp.csproj", "{B45CCDA1-D18F-415D-BB22-21045CD6D716}"
 EndProject
@@ -24,6 +24,8 @@ EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "INAF.Libraries.Net.Parallelization", "..\..\..\Libraries\Net\INAF.Libraries.Net.Parallelization\INAF.Libraries.Net.Parallelization\INAF.Libraries.Net.Parallelization.csproj", "{A4B38A06-B6CA-C8CE-A570-01DA2DC44676}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "INAF.Libraries.Net.ResourcesManager", "..\..\..\Libraries\Net\INAF.Libraries.Net.ResourcesManager\INAF.Libraries.Net.ResourcesManager\INAF.Libraries.Net.ResourcesManager.csproj", "{FC40B3EC-FA6C-947A-F2D5-A1223DB928F5}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "INAF.Libraries.Net.Values", "..\..\..\Libraries\Net\INAF.Libraries.Net.Values\INAF.Libraries.Net.Values\INAF.Libraries.Net.Values.csproj", "{040269DF-3D0C-6DC6-10F6-0926E3D7E513}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -75,6 +77,10 @@ Global
 		{FC40B3EC-FA6C-947A-F2D5-A1223DB928F5}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{FC40B3EC-FA6C-947A-F2D5-A1223DB928F5}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{FC40B3EC-FA6C-947A-F2D5-A1223DB928F5}.Release|Any CPU.Build.0 = Release|Any CPU
+		{040269DF-3D0C-6DC6-10F6-0926E3D7E513}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{040269DF-3D0C-6DC6-10F6-0926E3D7E513}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{040269DF-3D0C-6DC6-10F6-0926E3D7E513}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{040269DF-3D0C-6DC6-10F6-0926E3D7E513}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
